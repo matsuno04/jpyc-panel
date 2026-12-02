@@ -1,15 +1,15 @@
 {
- "date": "2026-11-02",
- "circulating_supply": 633083864.2786388,
- "circulating_supply_wow_pct": -0.028480686322546373,
+ "date": "2026-12-03",
+ "circulating_supply": 501282393.2347924,
+ "circulating_supply_wow_pct": -0.015326045044700167,
  "cumulative_mint_volume": 5700000000.0,
- "holders_gt0": 14304,
- "holders_gt0_wow_pct": -0.00020968756552736424,
- "holders_ge100": 1203,
- "holders_ge1000": 407,
+ "holders_gt0": 14356,
+ "holders_gt0_wow_pct": 0.0012554052169061235,
+ "holders_ge100": 1226,
+ "holders_ge1000": 427,
  "holders_ge10000": 110,
- "holders_ge1000000": 16,
- "total_participants": 16658,
- "circulating_supply_ex_hub": 632701528.9166051,
- "holders_gt0_ex_hub": 14301
+ "holders_ge1000000": 12,
+ "total_participants": 16808,
+ "circulating_supply_ex_hub": 500903220.4266948,
+ "holders_gt0_ex_hub": 14354
 }
