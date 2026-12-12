@@ -1,0 +1,74 @@
+name: Publish thesis version to Pages (no data collection)
+
+# 論文で使う版(タグ thesis-data-v1)を GitHub Pages に公開し直すだけのワークフロー(2026-12-12、Manato 依頼)。
+# データは取らない(collector・repair・panel_builder は回さない)。タグの data/ output/ をそのまま使い、
+# 図(output/figs_*)だけはタグの output/ の CSV から analyze.py で描き直す(タグの図は Polygon の行を戻す前のままのため)。
+# リポジトリには何も commit しない。手で回す:gh workflow run pages_thesis.yml
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "公開する版(タグ)"
+        default: "thesis-data-v1"
+        required: true
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Install Japanese font (for chart labels)
+        run: sudo apt-get update && sudo apt-get install -y fonts-ipafont-gothic
+
+      - name: Redraw charts from the tagged output (no data collection)
+        run: |
+          for scope in ethereum polygon avalanche kaia combined; do
+            python analyze.py "$scope"
+          done
+
+      - name: Mark the page as the thesis version
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          SHA=$(git rev-parse --short HEAD)
+          OLD="GitHub Actionsで毎日自動更新。"
+          NEW="論文で使う版(${REF}、commit ${SHA})。分析期間は 2026-10-31(JST)まで。自動の更新は止めている。"
+          grep -q "$OLD" index.html || { echo "index.html に置き換える文が無い"; exit 1; }
+          sed -i "s|$OLD|$NEW|" index.html
+          printf '{"ref": "%s", "commit": "%s", "published_at": "%s"}\n' "$REF" "$(git rev-parse HEAD)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > pages_version.json
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
