@@ -151,15 +151,18 @@ AIアシスタント(Claude Code)に、リポジトリのパスを開いた状�
 - **watch**: 大口だが正体不明、または非カストディアルウォレットサービス(Unifi等)関連で「実ユーザー資産の可能性がある」もの → 除外せず保留
 - 判断に迷う場合は焦って除外せず、`watch` にして保留するのが安全(除外しすぎると流通量を過小評価してしまう)
 
-## 取りこぼしの自動の補完(案。2026-12-12。まだ monthly.yml に入れていない)
+## 取りこぼしの自動の補完(2026-12-12 に monthly.yml に入れた)
 
-`repair_missing.py` を、キーを用意して手で1回回して確かめてから、`.github/workflows/monthly.yml` の「Collect transfer events」のあと・「Build monthly panel」の前に入れる:
+`.github/workflows/monthly.yml` の「Collect transfer events」のあと・「Build monthly panel」の前に、次の2段を入れた。`check --strict` は負のアドレスが残ると終了コード1でジョブを止める:
 
 ```yaml
       - name: Repair missing transfer events (negative balances)
         env:
           ETHERSCAN_API_KEY: ${{ secrets.ETHERSCAN_API_KEY }}
         run: python repair_missing.py repair polygon ethereum
+
+      - name: Check negative balances (stop if any remain)
+        run: python repair_missing.py check polygon ethereum --strict
 ```
 
 - 残高が一度でも負になるアドレスだけを対象に、その送受信を Etherscan API V2(chainid)から取り直し、無い行を `data/shards_<chain>/repair_<日時>_etherscan_r<回>.parquet` に書いて events を作り直す。最大3回くり返す。記録は `data/repair_log_<chain>.json`。

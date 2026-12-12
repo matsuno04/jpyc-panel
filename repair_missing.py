@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Transfer イベントの取りこぼしを見つけて補う(2026-12-12 に作った。毎月の収集のあとに回す想定)。
 
-  python repair_missing.py check   [chain ...]               # キー不要。残高が一度でも負になるアドレスを数えるだけ
+  python repair_missing.py check   [chain ...] [--strict]    # キー不要。残高が一度でも負になるアドレスがあるか(--strict はあれば終了コード1)
   python repair_missing.py restore-git <commit,...> [chain]  # キー不要。過去のコミットの events にあって今の shards に無い行を戻す(--dry-run あり)
   python repair_missing.py repair  [chain ...]               # キーが要る。負になるアドレスの送受信を Etherscan から取り直して足す(--dry-run あり)
 
@@ -20,7 +20,7 @@ repair のやり方:
   - 記録:data/repair_log_<chain>.json に、いつ・何回目・対象の数・足した行の数・足した行のブロックの範囲を足していく。
 キー:環境変数 ETHERSCAN_API_KEY。無ければ同じフォルダの .env の ETHERSCAN_API_KEY=... を読む(.env は .gitignore 済み)。
   キーの値は画面にもログにも出さない。Etherscan API V2(https://api.etherscan.io/v2/api、chainid)だけを使う。
-毎月の自動の収集に入れるのは、キーを用意して手で1回回して確かめてから(monthly.yml の案は README_ja.md)。
+毎月の自動の収集(monthly.yml)では、collector.py のあとに repair → check --strict を回す(2026-12-12、Manato 決定)。
 """
 import argparse
 import glob
@@ -113,10 +113,15 @@ def log_run(chain, entry):
 
 
 # ---------------------------------------------------------------------------- check
-def cmd_check(chains):
+def cmd_check(chains, strict=False):
+    bad = []
     for c in chains:
         n = len(ever_negative(pd.read_parquet(os.path.join(DATA_DIR, f"events_{c}.parquet"))))
         print(f"[{c}] 残高が一度でも負になるアドレス: {'なし' if n == 0 else 'あり(取りこぼしの疑い。repair で補う)'}")
+        if n:
+            bad.append(c)
+    if strict and bad:
+        sys.exit(f"[ERROR] 負になるアドレスが残っている: {bad}。黙って進めずに止める(--strict)")
 
 
 # ---------------------------------------------------------------------------- restore-git
@@ -243,9 +248,10 @@ def main():
     ap.add_argument("mode", choices=["check", "restore-git", "repair"])
     ap.add_argument("args", nargs="*")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--strict", action="store_true")
     a = ap.parse_args()
     if a.mode == "check":
-        cmd_check(a.args or [c for c in CHAINS if CHAINS[c].get("etherscan_chain_id")])
+        cmd_check(a.args or [c for c in CHAINS if CHAINS[c].get("etherscan_chain_id")], a.strict)
     elif a.mode == "restore-git":
         if not a.args:
             sys.exit("コミットを指定する(例:275ced3,373eacb)")

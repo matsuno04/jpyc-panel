@@ -39,6 +39,17 @@ jobs:
           ETHERSCAN_API_KEY: ${{ secrets.ETHERSCAN_API_KEY }}
         run: python collector.py
 
+      # 取りこぼしの補い(2026-12-12)。残高が一度でも負になるアドレスの送受信を Etherscan V2 から取り直し、
+      # 補った行は data/shards_<chain>/repair_*.parquet に書く(次の作り直しでも消えない)。負が無ければ API を呼ばない。
+      - name: Repair missing transfer events (negative balances)
+        env:
+          ETHERSCAN_API_KEY: ${{ secrets.ETHERSCAN_API_KEY }}
+        run: python repair_missing.py repair polygon ethereum
+
+      # 負のアドレスが残ったら、黙って進めずにジョブを止める(パネル・図・コミットに進まない)
+      - name: Check negative balances (stop if any remain)
+        run: python repair_missing.py check polygon ethereum --strict
+
       - name: Build monthly panel
         run: python panel_builder.py
 

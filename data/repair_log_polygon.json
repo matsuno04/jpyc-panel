@@ -1,0 +1,15 @@
+[
+ {
+  "at": "2026-12-12T08:18:42.251866+00:00",
+  "mode": "restore-git",
+  "commits": [
+   "275ced3",
+   "373eacb"
+  ],
+  "n_added": 13306,
+  "block_min": 90151319,
+  "block_max": 91387084,
+  "shard": "repair_20261212_081840_git.parquet",
+  "negative_after": 0
+ }
+]
