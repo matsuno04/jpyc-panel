@@ -194,7 +194,8 @@ AIアシスタント(Claude Code)に、リポジトリのパスを開いた状�
 
 ### 9.3 止め方(GitHub の上でワークフローを無効にする。ファイルは消さない)
 - `gh workflow disable monthly.yml --repo matsuno04/jpyc-panel`(または Actions タブ → monthly → 「Disable workflow」)。
-- GitHub Pages(https://matsuno04.github.io/jpyc-panel/)は、最後に公開した版(2026-12-02 の自動の更新)のまま残る。Polygon の行を戻す前のデータと図なので、タグの版とは違う。
+- GitHub Pages(https://matsuno04.github.io/jpyc-panel/)は、2026-12-12 に `.github/workflows/pages_thesis.yml` でタグ `thesis-data-v1` の版を公開し直した(データは取らない。図だけタグの output/ の CSV から analyze.py で描き直す。ページの説明の文を「論文で使う版(thesis-data-v1、commit …)」に替え、`pages_version.json` を置く。リポジトリには commit しない)。monthly.yml を止めたあとも、この版のまま残る。
+- 公開し直すとき:`gh workflow run pages_thesis.yml --repo matsuno04/jpyc-panel -f ref=thesis-data-v1`。monthly.yml を再開すると、次の月次の回で Pages は新しいデータの版に置き換わる。
 
 ### 9.4 再開の手順
 1. ワークフローを有効に戻す:`gh workflow enable monthly.yml --repo matsuno04/jpyc-panel`。手で1回回すときは `gh workflow run monthly.yml`。
