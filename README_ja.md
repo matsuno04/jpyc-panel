@@ -108,6 +108,7 @@ scope は `ethereum / polygon / avalanche / kaia / combined`。**combined はア
 4. **CEX内部の移転は見えない**(オフチェーン)。取引所経由の保有・売買はmint/burn/入出金しか観測できない。
 5. パブリックRPCはレート制限がある。Polygonの初回フルスキャンは数時間かかり得る。失敗しても再開できるので放置でよい。
 6. **Polygonの一部アドレスで残高が負になる既知の欠落が残っている(2026-08-09時点でpolygon 36件、combined 31件)**。原因はEtherscan API経由でのログ収集における取得漏れ(詳細はcollector.pyの`ETHERSCAN_MAX_PAGES`周辺のコメント参照。2026-08-09に2→1へ変更し新規発生は抑制済み)。過去分については、取引量1000件以上のDEXルーター/プール等(`dex_hub_addresses.csv`、78件)を巻き込むと復旧作業自体が新たな負残高を誘発する「モグラ叩き」現象を確認したため、低取引量アドレス(<100件、145件)のみを対象に非再帰の補完を実施し163件→36件まで改善した。残る36件(高頻度アドレスに接続するものが中心)は追加の復旧を保留し、既知の限界として記録する。`address_master_{scope}.csv`の`balance`が負のアドレスがこれに該当する。
+   - **2026-12-12 追記(原因の確かめ)**:2026-08-15 の補完(275ced3、13,306件。8/09 の 373eacb の350件を含む)は `data/events_polygon.parquet` に直接書かれていたが、`collector.py` は毎回 `data/shards_polygon/*.parquet` だけから events を作り直すため、**2026-09-01 の月次更新で補完した行がすべて消えた**(block 90,151,319〜91,387,084、UTC 2026-07-13〜08-03)。9月以降の負残高はこれで説明でき、消えた行を戻すと負残高のアドレスは0になる(2026-12-12 時点のデータで確かめた)。9月以降の新しい取りこぼしは、公開 RPC(キー不要、50ブロックずつ)で月次更新の境目と無作為の区間を照らし合わせて確かめた(結果は 04_x-text/docs/decisions.md 2026-12-12 #4)。補う手順は `repair_missing.py`(補った行を shards に `repair_*.parquet` として書くので、次の作り直しでも消えない)。
 
 ## 6. カスタマイズ
 
@@ -149,3 +150,17 @@ AIアシスタント(Claude Code)に、リポジトリのパスを開いた状�
 - **exclude**: 運営(発行体)のウォレットや、公式ラベルの付いた償還コントラクト等、明確に「一般ユーザーではない」と確認できたもの
 - **watch**: 大口だが正体不明、または非カストディアルウォレットサービス(Unifi等)関連で「実ユーザー資産の可能性がある」もの → 除外せず保留
 - 判断に迷う場合は焦って除外せず、`watch` にして保留するのが安全(除外しすぎると流通量を過小評価してしまう)
+
+## 取りこぼしの自動の補完(案。2026-12-12。まだ monthly.yml に入れていない)
+
+`repair_missing.py` を、キーを用意して手で1回回して確かめてから、`.github/workflows/monthly.yml` の「Collect transfer events」のあと・「Build monthly panel」の前に入れる:
+
+```yaml
+      - name: Repair missing transfer events (negative balances)
+        env:
+          ETHERSCAN_API_KEY: ${{ secrets.ETHERSCAN_API_KEY }}
+        run: python repair_missing.py repair polygon ethereum
+```
+
+- 残高が一度でも負になるアドレスだけを対象に、その送受信を Etherscan API V2(chainid)から取り直し、無い行を `data/shards_<chain>/repair_<日時>_etherscan_r<回>.parquet` に書いて events を作り直す。最大3回くり返す。記録は `data/repair_log_<chain>.json`。
+- 手元では `.env` に `ETHERSCAN_API_KEY=...` を書けば読む(`.env` は `.gitignore` 済み)。キー無しで回せるのは `check` と `restore-git`(過去のコミットの events から戻す)。

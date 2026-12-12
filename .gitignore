@@ -4,3 +4,6 @@ __pycache__/
 .DS_Store
 Thumbs.db
 .claude/
+
+# API キー(ETHERSCAN_API_KEY など)。git に入れない(2026-12-12)
+.env
