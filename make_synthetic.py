@@ -4,7 +4,7 @@
 import os, json
 import numpy as np
 import pandas as pd
-from config import DATA_DIR, ZERO_ADDRESS
+from config import DATA_DIR, EVENTS_PARQUET_KW, ZERO_ADDRESS
 
 rng = np.random.default_rng(7)
 os.makedirs(DATA_DIR, exist_ok=True)
@@ -72,10 +72,13 @@ def gen_chain(chain, n_users, campaign_day, campaign_users):
             bal[to_] = bal.get(to_, 0) + v
         fixed.append((blk_, li_, tx_, frm_, to_, str(v), ts_))
     out = pd.DataFrame(fixed, columns=df.columns)
-    out.to_parquet(os.path.join(DATA_DIR, f"events_{chain}.parquet"), index=False)
+    out.to_parquet(os.path.join(DATA_DIR, f"events_{chain}.parquet"), **EVENTS_PARQUET_KW)
     with open(os.path.join(DATA_DIR, f"meta_{chain}.json"), "w") as f:
         json.dump({"decimals": 18, "deploy_block": 1000, "n_events": len(out)}, f)
     print(chain, len(out), "events")
 
-gen_chain("polygon", 40000, 35, 30000)   # 12月頭に大キャンペーン→その後離脱
-gen_chain("avalanche", 8000, 35, 3000)
+# 2026-12-12:import しただけで本物の data/events_*.parquet を合成データで上書きしたので、直接回したときだけ動くようにした。
+# 注意:回すと data/events_polygon・events_avalanche と meta を上書きする(本物のデータのある所では回さない)。
+if __name__ == "__main__":
+    gen_chain("polygon", 40000, 35, 30000)   # 12月頭に大キャンペーン→その後離脱
+    gen_chain("avalanche", 8000, 35, 3000)

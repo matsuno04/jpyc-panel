@@ -120,16 +120,15 @@ scope は `ethereum / polygon / avalanche / kaia / combined`。**combined はア
 
 - **公開サイト**: [GitHub Pages](https://matsuno04.github.io/jpyc-panel/) で `index.html` を公開している。チェーン切替・スナップショット・時系列グラフ・チェーン間比較・CSVダウンロードを1画面で見られる。
 - **イベント注釈**: リポジトリ直下の `events.csv`(列: `date,label,category`)にキャンペーン等の日付を追記すると、主要グラフに縦線+ラベルで自動的に注釈が入る(`category` は `campaign`/`news`/`regulatory` で色分け)。
-- **自動更新**: `.github/workflows/daily.yml` が毎日 `collector.py` → `panel_builder.py` → `analyze.py` を実行し、`data/` `output/` の差分を自動コミットする。GitHub Pagesは同じブランチへのpushで自動的に再公開される。
+- **自動更新**: `.github/workflows/monthly.yml` が毎月1日 20:00 UTC に `collector.py` → `repair_missing.py repair` → `repair_missing.py check --strict` → `panel_builder.py` → `analyze.py` を実行し、`data/` `output/` の差分を自動コミットして、GitHub Pages に公開し直す(前は日次の daily.yml)。**2026-12-12 に止める準備をした(下の 9.)。** Pages は、このワークフローを回したときだけ公開し直される(手元からの push では変わらない)。
 - **Polygonの高速収集**: Polygonは素の公開RPCだと `eth_getLogs` の範囲制限が厳しく現実的な時間で終わらないため、無料のEtherscan API(v2統合API)経由で取得する仕組みを用意している。リポジトリのSecretsに `ETHERSCAN_API_KEY` を設定すると自動的に使われる(未設定なら通常のRPC走査にフォールバックする)。キーは https://etherscan.io で無料登録すれば取得できる。
 
 ## 8. 将来の自分へ(数か月後に再開するときのガイド)
 
-このプロジェクトは日次で自動更新され続けているので、久しぶりに触るときは以下だけ把握していれば十分。
+**2026-12-12 から、毎月の自動の更新は止める(下の 9.)。** 再開するときは 9. の手順に従う。
 
 - **公開サイト**: https://matsuno04.github.io/jpyc-panel/
-- **リポジトリ**: https://github.com/matsuno04/jpyc-panel(GitHub Actionsが毎日自動でデータ更新・再公開している)
-- 何もしなくてもデータは毎日更新され続けているので、「久しぶりに見たら壊れていた」場合は Actions タブで直近の実行が失敗していないか確認するのが最初の一手。
+- **リポジトリ**: https://github.com/matsuno04/jpyc-panel
 
 ### サイトの修正・機能追加を頼むとき
 
@@ -167,3 +166,48 @@ AIアシスタント(Claude Code)に、リポジトリのパスを開いた状�
 
 - 残高が一度でも負になるアドレスだけを対象に、その送受信を Etherscan API V2(chainid)から取り直し、無い行を `data/shards_<chain>/repair_<日時>_etherscan_r<回>.parquet` に書いて events を作り直す。最大3回くり返す。記録は `data/repair_log_<chain>.json`。
 - 手元では `.env` に `ETHERSCAN_API_KEY=...` を書けば読む(`.env` は `.gitignore` 済み)。キー無しで回せるのは `check` と `restore-git`(過去のコミットの events から戻す)。
+
+## 9. 論文で使う版の固定と、毎月の更新の停止(2026-12-12)
+
+論文の分析期間は 2026-10-31(JST)まで。それより後のデータは使わないので、毎月の自動の更新を止め、今の版を「論文で使う版」として固定した。
+
+### 9.1 論文で使う版
+- **git のタグ `thesis-data-v1`**:2026-12-02 の月次更新のデータに、Polygon の消えた補完の行(275ced3・373eacb の 13,306 行)を `repair_missing.py restore-git` で戻したもの。`data/events_*.parquet` は zstd で書き直し済み(中身は同じ)。残高が一度でも負になるアドレスは4チェーンとも無い。
+- **OneDrive のコピー**:`jpyc_backup/01_onchain/thesis-data-v1/`(タグの `git archive` の zip と、中のファイルの SHA256 の一覧)。
+- **取引記録の外から作ったラベルの一覧**(タグに入っている。止めた時点の版):
+  - `known_addresses.csv`:運営・取引所などの手動のラベル(`exclude` は集計から除く、`watch` は保留)
+  - `dex_hub_addresses.csv`:DEX のルーター・プール等の中継アドレス(polygon の Transfer の件数が1000件以上。373eacb で作った一覧)
+  - `events.csv`:図の縦線の出来事の一覧(手で足したもの)
+  - `config.py`:コントラクトのアドレス・チェーンごとの deploy_block・閾値
+  - 04_x-text 側のラベル(発行体の投稿者など)は 04 のリポジトリで管理している。
+
+### 9.2 取り終えた最後のブロック(`data/meta_<chain>.json` の `last_scanned`。日時はそのブロックの時刻)
+
+| チェーン | 最後のブロック | 日時(UTC) | 日時(JST) |
+|---|---|---|---|
+| ethereum | 26,543,440 | 2026-12-02 15:49:59 | 2026-12-03 00:49 |
+| polygon | 98,347,874 | 2026-12-02 16:01:35 | 2026-12-03 01:01 |
+| avalanche | 102,004,424 | 2026-12-02 16:11:05 | 2026-12-03 01:11 |
+| kaia | 234,023,158 | 2026-12-02 16:17:01 | 2026-12-03 01:17 |
+
+続きは `data/checkpoint_<chain>.json` の `next_block`(= 上の番号 + 1)から取る。
+
+### 9.3 止め方(GitHub の上でワークフローを無効にする。ファイルは消さない)
+- `gh workflow disable monthly.yml --repo matsuno04/jpyc-panel`(または Actions タブ → monthly → 「Disable workflow」)。
+- GitHub Pages(https://matsuno04.github.io/jpyc-panel/)は、最後に公開した版(2026-12-02 の自動の更新)のまま残る。Polygon の行を戻す前のデータと図なので、タグの版とは違う。
+
+### 9.4 再開の手順
+1. ワークフローを有効に戻す:`gh workflow enable monthly.yml --repo matsuno04/jpyc-panel`。手で1回回すときは `gh workflow run monthly.yml`。
+2. **要るキー**:Etherscan API V2 のキー(GitHub の Secrets の `ETHERSCAN_API_KEY`。手元では環境変数か `.env` の `ETHERSCAN_API_KEY=`。`.env` は git に入れない)。ethereum・polygon は Etherscan(chainid 1・137)から取る。キーが無いと素の RPC に切り替わるが、polygon は現実的な時間で終わらない。avalanche・kaia は公開 RPC(キー不要)。
+3. 手元で回すときの順:
+   1. `python collector.py`(4チェーン。`checkpoint` の `next_block` から続きを取り、`data/shards_<chain>/` に足して、`events_<chain>.parquet` を shards から作り直す)
+   2. `python repair_missing.py repair polygon ethereum`(負の残高があれば Etherscan から補う。無ければ何もしない)
+   3. `python repair_missing.py check --strict`(負が残れば止まる。黙って進めない)
+   4. `python panel_builder.py` → `python analyze.py <scope>`(ethereum / polygon / avalanche / kaia / combined)
+4. **続きから足すときの注意**:
+   - `events_<chain>.parquet` には直接書き足さない。毎回 shards だけから作り直すので、直接書いた行は次で消える(2026-09 に起きた)。補うときは shards に別のファイルとして置く(`repair_missing.py` はそうしている)。
+   - `make_synthetic.py` は回さない(本物の events と meta を合成データで上書きする。2026-12-12 に import だけで上書きされたので、直接回したときだけ動くようにした)。
+   - `repair_polygon.py`(古い)は events に直接書き、ページの続きを使うので使わない。
+   - 止めていた間(2026-12-02 以降)の取引は、再開した最初の回でまとめて取る。1回で取る量が多いので、Etherscan の無料枠の回数の上限に気をつける(失敗すれば止まり、checkpoint から続きを取れる)。
+   - 再開すると `data/` `output/` が書き換わる。論文の数字はタグ `thesis-data-v1` の版で出すこと(04_x-text は 01_onchain の作業コピーを読むので、論文の数字を出し直すときは `git checkout thesis-data-v1` してから)。
+   - `known_addresses.csv`・`dex_hub_addresses.csv` に足すと、過去の日の集計も変わる。論文の版と比べるときは、足す前と後を分けて記録する。

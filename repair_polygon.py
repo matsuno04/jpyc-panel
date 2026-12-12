@@ -10,7 +10,7 @@ import pandas as pd
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
-from config import JPYC_CONTRACT, TRANSFER_TOPIC, DATA_DIR
+from config import JPYC_CONTRACT, TRANSFER_TOPIC, DATA_DIR, EVENTS_PARQUET_KW
 from collector import etherscan_get_logs, decode_log_etherscan
 
 CHAIN = "polygon"
@@ -105,7 +105,7 @@ def main():
         ev2 = pd.concat([ev, add_df], ignore_index=True)
         ev2 = ev2.drop_duplicates(subset=["tx_hash", "log_index", "from", "to", "value_raw"])
         ev2 = ev2.sort_values(["block", "log_index"]).reset_index(drop=True)
-        ev2.to_parquet(ev_path, index=False)
+        ev2.to_parquet(ev_path, **EVENTS_PARQUET_KW)
         print(f"保存しました: {ev_path} (合計 {len(ev2):,} 件)")
     else:
         print("補完対象なし")

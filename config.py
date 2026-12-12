@@ -87,3 +87,7 @@ RETENTION_THRESHOLD = 1.0
 # 出力ディレクトリ
 DATA_DIR = "data"      # 生イベント(parquet)とチェックポイント
 OUT_DIR = "output"     # パネルCSV・図表
+
+# events_<chain>.parquet を書くときの圧縮(2026-12-12 #7、Manato 決定)。snappy より約半分の大きさ。
+# 読む側(pandas/pyarrow)は形式を自動で見分けるので変更不要。shards は今までどおり(既定の snappy)。
+EVENTS_PARQUET_KW = {"index": False, "compression": "zstd", "compression_level": 9}

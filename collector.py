@@ -30,7 +30,7 @@ import pandas as pd
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")  # Windows既定(cp932)での日本語出力の文字化け/エラーを防ぐ
 
-from config import (JPYC_CONTRACT, TRANSFER_TOPIC, CHAINS, DATA_DIR)
+from config import (JPYC_CONTRACT, TRANSFER_TOPIC, CHAINS, DATA_DIR, EVENTS_PARQUET_KW)
 from rpc import Rpc, RpcError
 
 MIN_CHUNK = 64
@@ -249,7 +249,7 @@ def collect_chain(chain):
     ev["ts"] = np.interp(ev["block"].values, gb, gt).astype("int64")
 
     out = os.path.join(DATA_DIR, f"events_{chain}.parquet")
-    ev.to_parquet(out, index=False)
+    ev.to_parquet(out, **EVENTS_PARQUET_KW)
     meta["last_scanned"] = int(target)
     meta["n_events"] = int(len(ev))
     save_json(meta_path, meta)
@@ -361,7 +361,7 @@ def collect_chain_etherscan(chain, api_key):
     ev = ev.sort_values(["block", "log_index"]).reset_index(drop=True)
 
     out = os.path.join(DATA_DIR, f"events_{chain}.parquet")
-    ev.to_parquet(out, index=False)
+    ev.to_parquet(out, **EVENTS_PARQUET_KW)
     meta["last_scanned"] = int(target)
     meta["n_events"] = int(len(ev))
     save_json(meta_path, meta)

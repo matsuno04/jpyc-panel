@@ -39,7 +39,7 @@ import pandas as pd
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
-from config import CHAINS, DATA_DIR, JPYC_CONTRACT, TRANSFER_TOPIC
+from config import CHAINS, DATA_DIR, EVENTS_PARQUET_KW, JPYC_CONTRACT, TRANSFER_TOPIC
 from collector import decode_log_etherscan
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -76,7 +76,7 @@ def rebuild(chain, write=True):
     ev = pd.concat([pd.read_parquet(s) for s in shards(chain)], ignore_index=True)
     ev = ev.drop_duplicates(subset=KEY_COLS).sort_values(["block", "log_index"]).reset_index(drop=True)
     if write:
-        ev.to_parquet(os.path.join(DATA_DIR, f"events_{chain}.parquet"), index=False)
+        ev.to_parquet(os.path.join(DATA_DIR, f"events_{chain}.parquet"), **EVENTS_PARQUET_KW)
         mp = os.path.join(DATA_DIR, f"meta_{chain}.json")
         meta = json.load(open(mp))
         meta["n_events"] = int(len(ev))
