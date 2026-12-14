@@ -136,12 +136,15 @@ def build_summary(panel):
 
 
 # ---------------------------------------------------------------- core build
-def build(scope_name, ev, decimals, exclude, reviewed=frozenset(), dex_hub=frozenset()):
+def build(scope_name, ev, decimals, exclude, reviewed=frozenset(), dex_hub=frozenset(),
+          chain_panels=None):
     """dex_hub: DEXルーター/プール等(known_addresses.csvのexclude=運営とは別枠)。
     発行/償還/internal分類には使わない。保有者・アクティブアドレス系の指標は、
     既存の列(exclude=運営のみ除外、DEXハブ含む「広い普及」の指標)に加えて、
     同じ指標に _ex_hub を付けた列(exclude+dex_hub除外、「直接的なP2P利用」の
-    指標)を追加出力する。既存列の意味・値は変更しない(後方互換)。"""
+    指標)を追加出力する。既存列の意味・値は変更しない(後方互換)。
+    chain_panels: combined のときだけ渡す {チェーン名: そのチェーンの panel}。supply_all の
+    チェーンの和(supply_all_sum4)を combined の panel に足すのに使う。"""
     unit = 10 ** decimals
     thr_units = [int(t * unit) for t in DUST_THRESHOLDS]  # 整数比較用
     hub_excl = exclude | dex_hub
@@ -156,6 +159,7 @@ def build(scope_name, ev, decimals, exclude, reviewed=frozenset(), dex_hub=froze
     ever_seen_event = set()
 
     daily_rows = []
+    supply_all_rows = []  # 発行残高の全体の版(2026-12-14。下の supply_all の説明)
     cohort_rows = []    # (week_observed, cohort_week, still_holding, cohort_size)
 
     # アドレス台帳用の累積カウンタ
@@ -275,6 +279,12 @@ def build(scope_name, ev, decimals, exclude, reviewed=frozenset(), dex_hub=froze
                           dtype=np.float64) / unit
         pos_ex_sorted = np.sort(pos_ex)[::-1] if len(pos_ex) else pos_ex
         total_bal_ex = pos_ex.sum()
+        # 発行残高の全体の版(2026-12-14 追加。USDC の Coin Metrics SplyCur と同じ数え方):
+        # 日の終わりの残高が正の全アドレスの合計。除くのはゼロアドレスだけ(exclude〔運営〕・
+        # 償還のアドレス 0xB808… も含む)。整数(最小単位)で足してから単位に直す。
+        # circulating_supply(運営を除いた版)は変えない。
+        supply_all_rows.append(sum(v for a, v in balances.items()
+                                   if v > 0 and a != ZERO_ADDRESS) / unit)
 
         row = {
             "date": d,
@@ -382,6 +392,16 @@ def build(scope_name, ev, decimals, exclude, reviewed=frozenset(), dex_hub=froze
         (a, d) for a, d in first_seen_event.items() if a not in dex_hub
     ).values
 
+    # 発行残高の全体の版(2026-12-14)。既存の列の並びを変えないよう最後に足す。
+    panel["supply_all"] = supply_all_rows
+    if chain_panels:
+        # 4チェーンの和:各チェーンの supply_all を combined の日付に合わせ、イベントの無い日は
+        # 前の日の値を引き継ぎ(残高は動かないため)、チェーンの始まりより前は 0 として足す。
+        idx = pd.Index(panel["date"])
+        panel["supply_all_sum4"] = sum(
+            cp.set_index("date")["supply_all"].reindex(idx, method="ffill").fillna(0).values
+            for cp in chain_panels.values())
+
     panel.to_csv(os.path.join(OUT_DIR, f"daily_panel_{scope_name}.csv"), index=False)
 
     with open(os.path.join(OUT_DIR, f"summary_{scope_name}.json"), "w",
@@ -475,15 +495,16 @@ def main(chains=None):
     print(f"DEXハブ除外(dex_hub_addresses.csv, 集計のみ・発行償還分類には不使用): {len(dex_hub)}件")
 
     # チェーン別
+    chain_panels = {}
     for c in chains:
         ev, dec = load_events([c])
-        build(c, ev, dec, exclude, reviewed, dex_hub)
+        chain_panels[c] = build(c, ev, dec, exclude, reviewed, dex_hub)
 
     # 全チェーン統合: 同一アドレスはEVM系では同一の鍵保有者である可能性が高いので、
     # 残高をアドレス単位でチェーン横断合算した"combined"を作る(ユニーク保有者の近似)。
     if len(chains) > 1:
         ev, dec = load_events(chains)
-        build("combined", ev, dec, exclude, reviewed, dex_hub)
+        build("combined", ev, dec, exclude, reviewed, dex_hub, chain_panels=chain_panels)
 
 
 if __name__ == "__main__":
