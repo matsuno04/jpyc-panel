@@ -160,6 +160,7 @@ def build(scope_name, ev, decimals, exclude, reviewed=frozenset(), dex_hub=froze
 
     daily_rows = []
     supply_all_rows = []  # 発行残高の全体の版(2026-12-14。下の supply_all の説明)
+    active_all_rows = []; holders_all_rows = []  # 運営も数えたアドレスの数(2026-12-14。下の説明)
     cohort_rows = []    # (week_observed, cohort_week, still_holding, cohort_size)
 
     # アドレス台帳用の累積カウンタ
@@ -183,6 +184,7 @@ def build(scope_name, ev, decimals, exclude, reviewed=frozenset(), dex_hub=froze
         n_issuance = n_redemption = n_internal = n_transfer = 0
         v_issuance = v_redemption = v_internal = v_transfer = 0
         senders = set(); receivers = set()
+        movers_all = set()  # active_addresses_all 用:送った・受け取ったアドレス(除くのはゼロアドレスだけ)
         senders_ex = set(); receivers_ex = set()
 
         for frm, to, vr in zip(day["from"].values, day["to"].values,
@@ -199,6 +201,7 @@ def build(scope_name, ev, decimals, exclude, reviewed=frozenset(), dex_hub=froze
                 n_out[frm] = n_out.get(frm, 0) + 1
                 cparty_out.setdefault(frm, set()).add(to)
                 last_active[frm] = d
+                movers_all.add(frm)  # frm はミントのとき(ゼロアドレス)はここに来ない
                 if frm not in exclude:
                     senders.add(frm)
                 if frm not in hub_excl:
@@ -211,6 +214,7 @@ def build(scope_name, ev, decimals, exclude, reviewed=frozenset(), dex_hub=froze
                 n_in[to] = n_in.get(to, 0) + 1
                 cparty_in.setdefault(to, set()).add(frm)
                 last_active[to] = d
+                movers_all.add(to)  # to はバーンのとき(ゼロアドレス)はここに来ない
                 if to not in exclude:
                     receivers.add(to)
                 if to not in hub_excl:
@@ -285,6 +289,10 @@ def build(scope_name, ev, decimals, exclude, reviewed=frozenset(), dex_hub=froze
         # circulating_supply(運営を除いた版)は変えない。
         supply_all_rows.append(sum(v for a, v in balances.items()
                                    if v > 0 and a != ZERO_ADDRESS) / unit)
+        # 運営も数えたアドレスの数(2026-12-14 追加。Coin Metrics の AdrActCnt・AdrBalCnt と同じ数え方):
+        # 除くのはゼロアドレスだけ(exclude〔運営〕・DEX ハブも数える)。active_addresses・holders_gt0 は変えない。
+        active_all_rows.append(len(movers_all))
+        holders_all_rows.append(sum(1 for a, v in balances.items() if v > 0 and a != ZERO_ADDRESS))
 
         row = {
             "date": d,
@@ -401,6 +409,9 @@ def build(scope_name, ev, decimals, exclude, reviewed=frozenset(), dex_hub=froze
         panel["supply_all_sum4"] = sum(
             cp.set_index("date")["supply_all"].reindex(idx, method="ffill").fillna(0).values
             for cp in chain_panels.values())
+    # 運営も数えたアドレスの数(2026-12-14)。既存の列(supply_all_sum4 を含む)の並びを変えないよう最後に足す。
+    panel["active_addresses_all"] = active_all_rows
+    panel["holders_gt0_all"] = holders_all_rows
 
     panel.to_csv(os.path.join(OUT_DIR, f"daily_panel_{scope_name}.csv"), index=False)
 
