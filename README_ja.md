@@ -193,6 +193,7 @@ AIアシスタント(Claude Code)に、リポジトリのパスを開いた状�
 続きは `data/checkpoint_<chain>.json` の `next_block`(= 上の番号 + 1)から取る。
 
 ### 9.3 止め方(GitHub の上でワークフローを無効にする。ファイルは消さない)
+- **2026-12-14 に無効にした**(`disabled_manually`)。止める前に、9月以降の取りこぼしが無いことを無料の公開 RPC で照らし合わせた(月次の境目3つ・無作為の区間20〔うち1つは取引なし〕で欠けなし。消えていた範囲の2区間で、戻した行を RPC でも見つけられることを確かめた)。
 - `gh workflow disable monthly.yml --repo matsuno04/jpyc-panel`(または Actions タブ → monthly → 「Disable workflow」)。
 - GitHub Pages(https://matsuno04.github.io/jpyc-panel/)は、2026-12-12 に `.github/workflows/pages_thesis.yml` でタグ `thesis-data-v1` の版を公開し直した(データは取らない。図だけタグの output/ の CSV から analyze.py で描き直す。ページの説明の文を「論文で使う版(thesis-data-v1、commit …)」に替え、`pages_version.json` を置く。リポジトリには commit しない)。monthly.yml を止めたあとも、この版のまま残る。
 - 公開し直すとき:`gh workflow run pages_thesis.yml --repo matsuno04/jpyc-panel -f ref=thesis-data-v1`。monthly.yml を再開すると、次の月次の回で Pages は新しいデータの版に置き換わる。
